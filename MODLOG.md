@@ -71,3 +71,15 @@ Open: the setter, where "missed" is stored, the in-range check, the stable chara
   (present + value).
 - Test server prepared (stopped): `dinput8.dll` probe in `/mnt/hdd4t/enshrouded-test/server/`,
   `WINEDLLOVERRIDES=powrprof=n,b;dinput8=n,b` (backup `compose.yaml.bak-preprobe`).
+
+## 2026-10-19 14:02: test server start with the probe (round 1 not played)
+
+- Probe on Wine: hooks installed, same layout as on Windows (1895/72/5280); world base
+  89 pairs with the value bit.
+- Hook-site conflict: the probe hooked the login site first, so the Shared XP admin build
+  (test server only) found its own login pattern 0 times and switched its admin functions off.
+  Rule for the real mod: never hook a site another of our mods hooks (Shared XP public hooks
+  commit_read 0xcf018, mining 0x226cbc, knowledge 0x1b566a, add_helper 0x1950f0); if a shared
+  site is unavoidable, both must tolerate an existing jmp there.
+- User stopped the server before playing; no player logged in. Log kept as
+  `questcatchup-probe-r1a.log` on the test server.
