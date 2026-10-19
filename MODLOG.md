@@ -1,0 +1,73 @@
+# MODLOG
+
+Journal of verified facts. Server build 25988414 (enshrouded_server.exe sha256 b627639c…, image
+base 0x140000000). Decompiled output and binaries stay in `C:\claudino\enshrouded-xpshare-re`.
+"Verified" means read in decompiled code or measured; guesses are marked as such.
+
+## 2026-10-19: vanilla quest model (R1)
+
+- Server strings: `WorldQuest`, `PlayerQuest`, `PlayerQuestProgressionMode`
+  (`isInPersonalProgressionMode`, `changeCounter`), `SetPersonalQuestProgressionEvent`,
+  `isCompletedPersonal`, `isMainQuest`, `QuestType`, `QuestSourceType`, `JournalQuestReward`,
+  `QuestRewardResource`, "Also generate player knowledge for personal quest progression.",
+  "Reference to the JournalDirectory to generate world knowledge for completed Quests".
+  Client strings add `missedWorldQuestSectionLabel`, `allMissedWorldQuestsCompleted`,
+  `TogglePersonalProgressionMode`.
+- Public descriptions (evlbox, Steam, patchnotebook): a completed step credits characters in
+  range, others get it marked missed; per character, personal progression lets a player replay
+  missed quests for rewards and XP.
+- No server setting for quest sharing in `enshrouded_server_readme.txt` (only
+  `experienceExplorationQuestsFactor`).
+
+## 2026-10-19: reward and knowledge code (R2/R3, static)
+
+- ECS rows that emit `ecs.XPGainedEvent` (`.rdata` rows `{?, 0x1412b1840, 0xd, name, len, fn}`):
+  `impact_simulation` 0x140191670, `trigger_item_set_rewards` 0x1401b67a0,
+  `trigger_quest_rewards` 0x1401b7280, `update_knowledge_system_server` 0x1401b7530,
+  `combat_experience_source` 0x1400ec5c0.
+- `trigger_quest_rewards` (FUN_1401b7280) polls: for each player entity (flag 0x20), it walks
+  the quest reward table (entries of 0x2c bytes, at most 50 per tick, round-robin cursor per
+  entity at `[FUN_140a1f690(db)+ (entity-1)*8]`). Per entry it queries two knowledge states
+  through FUN_140a20dc0 with scope `{2, 1}`: the reward key (built by FUN_140a1d640:
+  `{id, 1, 0x102}`) must be not set, the condition knowledge must be set. Then it pays through
+  FUN_1401b5490 (the knowledge-grants function Shared XP hooks for quest XP).
+  Consequence: rewards follow the player's knowledge state; whoever has the condition
+  knowledge and not the reward knowledge gets paid by the game on the next ticks.
+- Knowledge state lookup FUN_140a1bd50(out, state, ctx, key, entity, scope):
+  - `state+0x40` header: `+4` = number of world booleans, `+8` = number of world counters.
+  - Booleans are 2 bytes per knowledge. World-scoped ones (`entry+0x11 == 0`) live in
+    `state+0x110`; player-scoped ones in the player record's array (`record+0`), index
+    `entry+0xc - header+4`.
+  - Player records: `state+0x160`, stride 0x78, indexed by `entity-1`; `+0x74` personal mode
+    flag (guess, matches `isInPersonalProgressionMode`), `+0x76` record active.
+  - Scope 2 always reads the second byte of the pair; scope 1 reads it only when the player is
+    in personal mode; otherwise the first byte.
+  - Byte flags: bit 1 (0x02) = present, bit 2 (0x04) = value (FUN_140a20e00 returns
+    `(b >> 2) & 1`).
+  - Counters (`entry+0x10 > 5`) live in `state+0x138` (world) or `record[5]` (player).
+- `update_knowledge_system_server` (FUN_1401b7530) collects unlock events (callback
+  LAB_1401b5440), applies them (FUN_140a20250 and the FUN_1409911b0 … FUN_140995360 stages),
+  adds XP through FUN_1401950f0 and emits event 0x5d5171db. The function that sets a knowledge
+  bit is not identified yet.
+
+Open: the setter, where "missed" is stored, the in-range check, the stable character id.
+
+## 2026-10-19: probe DLL and the knowledge table (R5, measured)
+
+- Loader: `dinput8.dll` (6 exports, not in KnownDLLs; the server imports only
+  `DirectInput8Create`). Probe and Shared XP (`powrprof.dll`) load side by side on a Windows
+  dedicated server; both hook and the server reaches Host_Online.
+- Measured on a fresh Windows server (no players): knowledge state header `+4` = 1895 world
+  pairs, `+8` = 72 world counters, descriptors at `header+0x10+[header+0x10]`, count at
+  `header+0x14` = 5280, 0x30 bytes each: `+0` name {int32 offset from the field, uint32
+  length}, `+8` id (hash), `+0xc` index, `+0x10` type (3 bool, 4 bool, 5 counter?), `+0x11`
+  player-scoped flag.
+- Scopes: 1895 world entries, 3385 player entries; 1858 ids exist in both (world entry plus a
+  player twin with the same id: quest steps, NPC unlocks `_WK`, hints, journal pages). World
+  only: flame altar and mother flame levels, NPC placement. Player only: item sets, map
+  reveals, personal outfits. Hypothesis: "missed" = world entry set, player twin not set.
+  Full list: `enshrouded-xpshare-re/knowledge-25988414.txt`.
+- During world load the world pairs go `00 00 -> 02 02` (present) and some `-> 06 06`
+  (present + value).
+- Test server prepared (stopped): `dinput8.dll` probe in `/mnt/hdd4t/enshrouded-test/server/`,
+  `WINEDLLOVERRIDES=powrprof=n,b;dinput8=n,b` (backup `compose.yaml.bak-preprobe`).

@@ -1,0 +1,8 @@
+LIBRARY dinput8
+EXPORTS
+    DirectInput8Create=qc_DirectInput8Create @1
+    DllCanUnloadNow=qc_DllCanUnloadNow @2 PRIVATE
+    DllGetClassObject=qc_DllGetClassObject @3 PRIVATE
+    DllRegisterServer=qc_DllRegisterServer @4 PRIVATE
+    DllUnregisterServer=qc_DllUnregisterServer @5 PRIVATE
+    GetdfDIJoystick=qc_GetdfDIJoystick @6
