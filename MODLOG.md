@@ -83,3 +83,28 @@ Open: the setter, where "missed" is stored, the in-range check, the stable chara
   site is unavoidable, both must tolerate an existing jmp there.
 - User stopped the server before playing; no player logged in. Log kept as
   `questcatchup-probe-r1a.log` on the test server.
+
+## 2026-11-25: probe v2 on the test server (build 26430253), round 2 (measured)
+
+- Probe now supports 25988414, 26083076, 26430253 (knowledge lookup code identical in all three)
+  and hooks only the lookup entry; players come from its 5th argument (entity). No conflict with
+  xpshare (admin login hook) or the Live Map.
+- Character records: `record+0x76` = 1 while the character's knowledge is loaded; on logout all
+  player pairs are cleared, on login refilled. The flag turns 1 a few seconds BEFORE the pairs
+  are filled (the dump 4 s after the flag was empty once); the server's own login line comes
+  later. Entity ids are reused (the same character was entity 1 in every session).
+- Player pair bytes: byte 0 = what the character sees (world progress), byte 1 = what the
+  character earned itself. `06 02` (byte 0 value, byte 1 present only) = "missed". User's
+  character: 518 byte-0 values, 197 byte-1 values, 324 `06 02` pairs; the journal however
+  lists only ONE missed quest ("Claim A Spot For Your Base", main quest, 1000 XP, "World Quest -
+  Has already been completed by another character in this world"). Most `06 02` pairs are
+  unlocks, hints and journal pages, not quests.
+- Test grant: byte 1 of `NPC_Flame_Hint01_Base_built_Journal_completed` (player pair 3096) set
+  from 02 to 06 by a plain memory write. Within 0.5 s the server paid the quest: xpshare logged
+  `GAIN entity 1 +1000 XP (Quest, knowledge)`; in game the XP arrived and the journal showed the
+  quest completed.
+- After logout/login the pair was back at `06 02` (the raw write is not saved with the
+  character) and the quest was listed under missed again; the 1000 XP stayed. A second write of
+  the same byte paid no XP again (the game remembers the payout).
+- Next: find the game's setter for a player knowledge value (so the change is saved and synced
+  properly), or re-apply at every login; check which `06 02` pairs are quest completions.
