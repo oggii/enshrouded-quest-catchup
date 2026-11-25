@@ -1,0 +1,70 @@
+[center][img]https://raw.githubusercontent.com/oggii/enshrouded-quest-catchup/main/nexus/banner.jpg[/img][/center]
+
+[size=4][b]Description[/b][/size]
+In Enshrouded a quest step only counts for the characters near it. Everyone who was offline or somewhere else gets it marked as [i]missed[/i]: no quest XP, no reward. On a server where friends play at different times, that adds up fast.
+
+This mod gives every player the quests they missed, as soon as they are online. The game itself pays the quest XP and the rewards, exactly as if the player had been there.
+
+[list]
+[*]Players who were offline get their missed quests a few seconds after joining.
+[*]Players who are online but far away get them within seconds.
+[*]Quests finished [b]before[/b] the mod was installed are caught up too.
+[*]Every quest pays once per character; relogging pays nothing twice.
+[*]Players in personal progression mode are left alone.
+[/list]
+
+[b]Server-side only.[/b] Players install nothing and join as usual.
+
+[size=4][b]Installation instructions[/b][/size]
+[b]Windows server[/b]
+[list=1]
+[*]Stop the server.
+[*]Copy [i]dinput8.dll[/i] and [i]questcatchup.ini[/i] into the folder with [i]enshrouded_server.exe[/i].
+[*]Start the server.
+[/list]
+[b]Linux / Docker (Wine)[/b]
+[list=1]
+[*]Stop the container.
+[*]Copy [i]dinput8.dll[/i] and [i]questcatchup.ini[/i] next to [i]enshrouded_server.exe[/i].
+[*]Add the environment variable [i]WINEDLLOVERRIDES=dinput8=n,b[/i] (with Shared XP and the Live Map: [i]powrprof=n,b;dinput8=n,b;iphlpapi=n,b[/i]).
+[*]Start the container.
+[/list]
+[b]Check:[/b] [i]questcatchup.log[/i] next to the server exe shows [i]"player 1 online: 423 entries to catch up"[/i] when a player joins. Want to see it first? Set [b]DryRun=1[/b]: the log shows what each player would get, nothing changes.
+
+[b]With Shared XP:[/b] set [b]ShareQuestXp=0[/b] in [i]xpshare.ini[/i] (Shared XP 1.1.6 or later). Otherwise the catch-up XP of one player is shared to everyone else online a second time.
+
+[size=4][b]Settings[/b][/size] ([i]questcatchup.ini[/i], restart the server after changes)
+[list]
+[*][b]Enabled[/b] (default 1): 0 turns the mod off.
+[*][b]DryRun[/b] (default 0): 1 only logs what would be caught up.
+[*][b]IntervalSeconds[/b] (default 2): seconds between two checks of the players online.
+[*][b]MaxPerScan[/b] (default 25): at most this many entries per player and check, so a big catch-up is spread over a few seconds.
+[*][b]Log[/b] / [b]LogEveryGrant[/b]: write the log / one line per caught-up entry.
+[/list]
+
+[b]Good to know[/b]
+[list]
+[*]A new character on a world with lots of progress gets a big XP jump in its first minute. That is the point of the mod.
+[*]After a relog, the journal can list a caught-up quest under "missed" again. The XP and the rewards stay.
+[*]Opens no ports and sends nothing anywhere.
+[*]Safe on game updates: on an unknown server build the mod does nothing and the server runs as usual.
+[/list]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]Enshrouded 1.0 dedicated server, Steam builds [b]25988414[/b], [b]26083076[/b] (October 2026) and [b]26430253[/b] (November 2026). After a game update, wait for an updated version.
+[*]Windows server, or Linux/Docker under Wine.
+[*]Access to the server folder, and to environment variables on Linux hosts.
+[/list]
+Open source (MIT): [url=https://github.com/oggii/enshrouded-quest-catchup]github.com/oggii/enshrouded-quest-catchup[/url]. Some antivirus tools flag proxy DLLs by heuristics; you can read the code and build the DLL yourself.
+
+[size=4][b]Works with[/b][/size]
+[list]
+[*][url=https://www.nexusmods.com/enshrouded/mods/178]Shared XP for Dedicated Servers[/url]: shares non-combat XP with every player online, at any distance.
+[*][url=https://www.nexusmods.com/enshrouded/mods/209]Live Map (Server-Side Web Map)[/url]: a live web map of your server in the game's own look.
+[/list]
+
+[size=4][b]Shout outs[/b][/size]
+[list]
+[*][url=https://github.com/cursey/safetyhook]SafetyHook[/url] and [url=https://github.com/zyantific/zydis]Zydis[/url] for the hooking.
+[/list]

@@ -108,3 +108,14 @@ Open: the setter, where "missed" is stored, the in-range check, the stable chara
   the same byte paid no XP again (the game remembers the payout).
 - Next: find the game's setter for a player knowledge value (so the change is saved and synced
   properly), or re-apply at every login; check which `06 02` pairs are quest completions.
+
+## 2026-11-25: Quest Catch-Up 1.0.0 on the test server (build 26430253, measured)
+
+- New character, world with progress. The character was entity 1; its pairs were all zero
+  while it was in character creation (10:01), filled when it spawned (10:03).
+- 10:03:04 to 10:03:32: 423 entries caught up (25 per 2 s scan). xpshare logged 8 quest gains,
+  530000 XP at the test admin role's quest factor 100 (about 5300 base XP).
+- Relog at 11:09 and 11:15: 377 entries set again each time (46 of the 423 were saved with the
+  character), 0 XP. In game: journal, map and hints normal (user).
+- Shared XP would share that catch-up XP to every other player online; Shared XP 1.1.6 adds
+  `ShareQuestXp=0` for servers with both mods.

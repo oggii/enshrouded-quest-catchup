@@ -1,0 +1,1 @@
+Server-side mod for Enshrouded 1.0 dedicated servers: players who were offline or too far away when a quest was finished get it as soon as they are online. The game pays the missed quest XP and rewards once. Older quests too. Players install nothing. Windows and Linux (Wine/Docker). Open source.
