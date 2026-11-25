@@ -9,6 +9,7 @@
 // mod sets it again; the game remembers the payout, so XP and rewards come once.
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <string>
@@ -86,6 +87,9 @@ void scan(const Layout& layout, uintptr_t records, std::map<uint32_t, Player>& p
         uintptr_t array = 0;
         std::vector<uint8_t> pairs(layout.player_pairs * 2, 0);
         if (!read_ptr(rec, array) || array == 0 || !read_bytes(array, pairs.data(), pairs.size())) continue;
+        // All zero while the character is still being created or loaded: wait, so the count
+        // logged below is the real one.
+        if (std::all_of(pairs.begin(), pairs.end(), [](uint8_t b) { return b == 0; })) continue;
         if (!p.reported) {
             p.reported = true;
             size_t all = missed_pairs(pairs, SIZE_MAX).size();
