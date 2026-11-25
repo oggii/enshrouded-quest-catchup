@@ -8,7 +8,8 @@ XP, no reward. This mod gives every player the quests they missed, as soon as th
 The game itself pays the quest XP and the rewards, as if the player had been there.
 
 - Players who were offline get their missed quests a few seconds after they join.
-- Players who are online but far away get them within seconds.
+- Players who are online but far away get them at the mod's next check (every 2 seconds).
+  Tested in game so far: the catch-up at login, and relogs without repeat XP.
 - Quests finished before the mod was installed are caught up too.
 - Players in personal progression mode are left alone.
 
