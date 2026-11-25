@@ -50,4 +50,13 @@ bool read_bytes(uintptr_t address, void* out, size_t size) {
     }
 }
 
+bool write_bytes(uintptr_t address, const void* in, size_t size) {
+    __try {
+        memcpy(reinterpret_cast<void*>(address), in, size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 }  // namespace qcu

@@ -6,10 +6,10 @@
 //   KSTATE  the knowledge state object, its header and descriptor counts (once)
 //   SEEN    an entity the game queried knowledge for (players; found through the lookup calls,
 //           so the probe needs no hook in the player table, which Shared XP and the Live Map use)
-//   BASE    per player: its knowledge record, and how many pairs have the value bit set in byte 0
-//           / byte 1
+//   LOGIN / LOGOUT  a character's knowledge record was loaded / unloaded (record +0x76)
+//   DUMP    a character's full pair list after a login, in questcatchup-probe-dump-<entity>-<time>.txt
+//   GRANT   a test write requested through questcatchup-probe-grant.txt (see grant_requests)
 //   W / P   a world / player knowledge pair that changed, with its descriptor bytes
-//   REC     a change in a player record's flag bytes (+0x70..+0x77)
 #include <windows.h>
 
 #include <atomic>
@@ -144,15 +144,22 @@ bool read_layout(uintptr_t state, Layout& out) {
 
 struct PlayerSnap {
     std::vector<uint8_t> pairs;
-    uint8_t flags[8] = {};
-    bool based = false;
+    bool active = false;       // record +0x76: the character's knowledge is loaded
+    ULONGLONG dump_at = 0;     // when to write the full list (a few seconds after a login)
 };
 
-void count_bits(const std::vector<uint8_t>& pairs, int& b0, int& b1) {
-    b0 = b1 = 0;
+// Pair flags: 0x02 present, 0x04 value. Byte 0 = what the character sees (world progress while
+// not in personal mode), byte 1 = what the character earned itself (rewards read byte 1).
+bool value(uint8_t b) {
+    return (b & 4) != 0;
+}
+
+void count_bits(const std::vector<uint8_t>& pairs, int& b0, int& b1, int& missed) {
+    b0 = b1 = missed = 0;
     for (size_t i = 0; i + 1 < pairs.size(); i += 2) {
-        b0 += (pairs[i] & 4) ? 1 : 0;
-        b1 += (pairs[i + 1] & 4) ? 1 : 0;
+        b0 += value(pairs[i]) ? 1 : 0;
+        b1 += value(pairs[i + 1]) ? 1 : 0;
+        missed += (value(pairs[i]) && !value(pairs[i + 1])) ? 1 : 0;
     }
 }
 
@@ -169,6 +176,80 @@ void diff(const char* tag, uint32_t entity, const std::vector<uint8_t>& before, 
         log("%s      entity %u pair %zu: %02x %02x -> %02x %02x %s", tag, entity, idx, before[i],
             before[i + 1], now[i], now[i + 1], idx < desc.size() ? desc_name(desc[idx]).c_str() : "-");
     }
+}
+
+// Full list of a character's pairs after a login: questcatchup-probe-dump-<entity>-<time>.txt.
+void dump(uint32_t entity, const std::vector<uint8_t>& pairs, const std::vector<uintptr_t>& desc) {
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    wchar_t name[96];
+    swprintf(name, 96, L"\\questcatchup-probe-dump-%u-%02d%02d%02d.txt", entity, t.wHour, t.wMinute, t.wSecond);
+    std::wstring path = exe_dir() + name;
+    FILE* f = _wfopen(path.c_str(), L"w");
+    if (f == nullptr) return;
+    int b0, b1, missed;
+    count_bits(pairs, b0, b1, missed);
+    std::fprintf(f, "# entity %u: %zu pairs, byte0 value %d, byte1 value %d, byte0 without byte1 (missed?) %d\n",
+                 entity, pairs.size() / 2, b0, b1, missed);
+    std::fprintf(f, "# pair\tbyte0\tbyte1\tstate\tname\n");
+    for (size_t i = 0; i + 1 < pairs.size(); i += 2) {
+        if (pairs[i] == 0 && pairs[i + 1] == 0) continue;
+        const char* st = value(pairs[i]) && !value(pairs[i + 1]) ? "MISSED?"
+                         : value(pairs[i + 1])                    ? "earned"
+                                                                  : "-";
+        std::fprintf(f, "%zu\t%02x\t%02x\t%s\t%s\n", i / 2, pairs[i], pairs[i + 1], st,
+                     i / 2 < desc.size() ? desc_name(desc[i / 2]).c_str() : "-");
+    }
+    std::fclose(f);
+    log("DUMP   entity %u: byte0 %d, byte1 %d, missed? %d (%ls)", entity, b0, b1, missed, name + 1);
+}
+
+// Test grant (feasibility R6): questcatchup-probe-grant.txt next to the exe, one knowledge name
+// per line. For every character online, byte 1 of that pair gets present + value (0x06) unless
+// it already has the value; then the file is renamed to .done. The diffs and the XP log show what
+// the game does with it.
+void grant_requests(uintptr_t records, const Layout& layout, std::map<uint32_t, PlayerSnap>& players) {
+    std::wstring path = exe_dir() + L"\\questcatchup-probe-grant.txt";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (f == nullptr) return;
+    std::vector<std::string> names;
+    char line[256];
+    while (std::fgets(line, sizeof line, f)) {
+        std::string n(line);
+        while (!n.empty() && (n.back() == '\n' || n.back() == '\r' || n.back() == ' ')) n.pop_back();
+        if (!n.empty() && n[0] != '#') names.push_back(n);
+    }
+    std::fclose(f);
+    for (const std::string& n : names) {
+        size_t pair = SIZE_MAX;
+        for (size_t i = 0; i < layout.player_desc.size(); ++i) {
+            if (layout.player_desc[i] && desc_name(layout.player_desc[i]) == n) pair = i;
+        }
+        if (pair == SIZE_MAX) {
+            log("GRANT  '%s': no player knowledge with that name", n.c_str());
+            continue;
+        }
+        for (auto& [entity, snap] : players) {
+            if (!snap.active) continue;
+            uintptr_t pptr = 0;
+            uint8_t b[2];
+            if (!read_ptr(records + (entity - 1) * kRecordStride, pptr) || pptr == 0 ||
+                !read_bytes(pptr + pair * 2, b, 2)) {
+                continue;
+            }
+            if (value(b[1])) {
+                log("GRANT  entity %u pair %zu %s: already earned (%02x %02x)", entity, pair, n.c_str(), b[0], b[1]);
+                continue;
+            }
+            uint8_t nb = static_cast<uint8_t>(b[1] | 0x06);
+            bool ok = write_bytes(pptr + pair * 2 + 1, &nb, 1);
+            log("GRANT  entity %u pair %zu %s: %02x %02x -> %02x %02x %s", entity, pair, n.c_str(), b[0], b[1], b[0], nb,
+                ok ? "written" : "WRITE FAILED");
+        }
+    }
+    std::wstring done = path + L".done";
+    DeleteFileW(done.c_str());
+    MoveFileW(path.c_str(), done.c_str());
 }
 
 DWORD WINAPI watch(LPVOID) {
@@ -192,8 +273,8 @@ DWORD WINAPI watch(LPVOID) {
         world_now.assign(layout.world_pairs * 2, 0);
         if (read_ptr(state + kWorldPairs, wptr) && read_bytes(wptr, world_now.data(), world_now.size())) {
             if (world.empty()) {
-                int b0, b1;
-                count_bits(world_now, b0, b1);
+                int b0, b1, missed;
+                count_bits(world_now, b0, b1, missed);
                 log("BASE   world: %u pairs, value bit in byte0 %d, byte1 %d", layout.world_pairs, b0, b1);
             } else {
                 diff("W", 0, world, world_now, layout.world_desc);
@@ -202,36 +283,40 @@ DWORD WINAPI watch(LPVOID) {
         }
         uintptr_t records = 0;
         if (!read_ptr(state + kRecords, records) || records == 0) continue;
+        const ULONGLONG now_ms = GetTickCount64();
         for (uint32_t entity = 1; entity <= kMaxEntity; ++entity) {
             if ((g_seen[(entity - 1) / 64].load(std::memory_order_relaxed) & (uint64_t{1} << ((entity - 1) % 64))) == 0) {
                 continue;
             }
             uintptr_t rec = records + (entity - 1) * kRecordStride, pptr = 0;
-            if (!players.contains(entity)) log("SEEN   entity %u (knowledge queried for it)", entity);
+            const bool first = !players.contains(entity);
             PlayerSnap& snap = players[entity];
-            uint8_t flags[8];
-            if (!read_bytes(rec + 0x70, flags, 8)) continue;
-            std::vector<uint8_t> now(layout.player_pairs * 2, 0);
-            bool ok = read_ptr(rec, pptr) && pptr != 0 && read_bytes(pptr, now.data(), now.size());
-            if (!snap.based) {
-                log("BASE   entity %u record %llx: %s", entity, static_cast<unsigned long long>(rec),
-                    hex_at(rec, kRecordStride).c_str());
-                if (ok) {
-                    int b0, b1;
-                    count_bits(now, b0, b1);
-                    log("BASE   entity %u: %u player pairs, value bit in byte0 %d, byte1 %d", entity,
-                        layout.player_pairs, b0, b1);
-                }
-                snap.based = true;
-            } else {
-                if (memcmp(flags, snap.flags, 8) != 0) {
-                    log("REC    entity %u flags +0x70: %s -> %s", entity, hex(snap.flags, 8).c_str(), hex(flags, 8).c_str());
-                }
-                if (ok) diff("P", entity, snap.pairs, now, layout.player_desc);
+            uint8_t active_byte = 0;
+            if (!read_u8(rec + 0x76, active_byte)) continue;
+            const bool active = active_byte != 0;
+            if (first) {
+                log("SEEN   entity %u (knowledge queried for it), record %llx: %s", entity,
+                    static_cast<unsigned long long>(rec), hex_at(rec, kRecordStride).c_str());
             }
-            memcpy(snap.flags, flags, 8);
-            if (ok) snap.pairs.swap(now);
+            if (active != snap.active || first) {
+                log("%s entity %u", active ? "LOGIN " : "LOGOUT", entity);
+                snap.active = active;
+                snap.pairs.clear();  // no diff across a load or an unload
+                snap.dump_at = active ? now_ms + 4000 : 0;
+            }
+            if (!active) continue;
+            std::vector<uint8_t> pairs(layout.player_pairs * 2, 0);
+            if (!read_ptr(rec, pptr) || pptr == 0 || !read_bytes(pptr, pairs.data(), pairs.size())) continue;
+            if (snap.dump_at != 0) {
+                if (now_ms < snap.dump_at) continue;  // still loading
+                dump(entity, pairs, layout.player_desc);
+                snap.dump_at = 0;
+            } else if (!snap.pairs.empty()) {
+                diff("P", entity, snap.pairs, pairs, layout.player_desc);
+            }
+            snap.pairs.swap(pairs);
         }
+        grant_requests(records, layout, players);
     }
 }
 

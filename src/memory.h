@@ -13,5 +13,6 @@ bool read_ptr(uintptr_t address, uintptr_t& out);
 bool write_u32(uintptr_t address, uint32_t value);
 // Copies `size` bytes; false (and nothing guaranteed in `out`) if any byte is unreadable.
 bool read_bytes(uintptr_t address, void* out, size_t size);
+bool write_bytes(uintptr_t address, const void* in, size_t size);
 
 }  // namespace qcu
