@@ -9,9 +9,16 @@ namespace qcu {
 
 namespace {
 
-// enshrouded_server.exe of Steam build 25988414 (Game Version SVN 1269579).
-constexpr DWORD kTimeDateStamp = 1792148062;
-constexpr DWORD kSizeOfImage = 0x1dcf000;
+// Builds of enshrouded_server.exe that were checked (same knowledge code in all three).
+struct Build {
+    DWORD time_date_stamp;
+    DWORD size_of_image;
+};
+constexpr Build kBuilds[] = {
+    {1792148062, 0x1dcf000},  // 25988414, 16 Oct 2026
+    {1792507668, 0x1dd1000},  // 26083076, 20 Oct 2026
+    {1793791038, 0x1dde000},  // 26430253, early November 2026
+};
 
 const IMAGE_NT_HEADERS64* nt_headers(const uint8_t* base) {
     auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
@@ -22,9 +29,10 @@ const IMAGE_NT_HEADERS64* nt_headers(const uint8_t* base) {
 
 bool is_known_build(const uint8_t* base, std::string& error) {
     auto nt = nt_headers(base);
-    if (nt->FileHeader.TimeDateStamp == kTimeDateStamp &&
-        nt->OptionalHeader.SizeOfImage == kSizeOfImage) {
-        return true;
+    for (const Build& b : kBuilds) {
+        if (nt->FileHeader.TimeDateStamp == b.time_date_stamp && nt->OptionalHeader.SizeOfImage == b.size_of_image) {
+            return true;
+        }
     }
     char buf[160];
     std::snprintf(buf, sizeof buf,

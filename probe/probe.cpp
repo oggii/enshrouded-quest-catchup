@@ -4,8 +4,10 @@
 //
 // Writes questcatchup-probe.log next to the server exe:
 //   KSTATE  the knowledge state object, its header and descriptor counts (once)
-//   LOGIN   a player slot (entity id, name, raw bytes for the stable id)
-//   BASE    per player: how many knowledge pairs have the value bit set in byte 0 / byte 1
+//   SEEN    an entity the game queried knowledge for (players; found through the lookup calls,
+//           so the probe needs no hook in the player table, which Shared XP and the Live Map use)
+//   BASE    per player: its knowledge record, and how many pairs have the value bit set in byte 0
+//           / byte 1
 //   W / P   a world / player knowledge pair that changed, with its descriptor bytes
 //   REC     a change in a player record's flag bytes (+0x70..+0x77)
 #include <windows.h>
@@ -27,20 +29,19 @@ namespace {
 
 using namespace qcu;
 
-// Entry of FUN_140a1bd50 (knowledge state lookup): rdx = knowledge state object.
+// Entry of the knowledge state lookup (FUN_140a1bd50 in 25988414; identical code in 26083076 and
+// 26430253): rdx = knowledge state object, 5th argument [rsp+0x28] = entity (0 = world query).
 constexpr uint8_t kStateLookup[] = {0x4c, 0x89, 0x44, 0x24, 0x18, 0x53, 0x55, 0x56, 0x41, 0x54, 0x41, 0x57};
-// Login (FUN_1407b34c0, after "logged in with Permissions"): r14 = player slot, rsi = manager.
-constexpr uint8_t kLogin[] = {0x41, 0xf6, 0x46, 0x10, 0x01, 0x74, 0x76, 0x4c, 0x8d, 0x0d, 0xc5, 0xc3, 0xb5, 0x00};
 
-// Player table: 16 slots of 0x148 bytes at manager+0x1e0; +0xA state (3 = in game), +0x18 entity.
-constexpr uintptr_t kSlots = 0x1e0, kSlotStride = 0x148;
-// Knowledge state: +0x40 header blob, +0x110 world pairs, +0x160 player records (0x78 each).
+// Knowledge state: +0x40 header blob, +0x110 world pairs, +0x160 player records (0x78 each,
+// indexed by entity - 1).
 constexpr uintptr_t kHeader = 0x40, kWorldPairs = 0x110, kRecords = 0x160, kRecordStride = 0x78;
 constexpr size_t kDescSize = 0x30;
+constexpr uint32_t kMaxEntity = 0x400;
 
 std::atomic<uintptr_t> g_state{0};
-std::atomic<uintptr_t> g_manager{0};
-SafetyHookMid g_lookup_hook, g_login_hook;
+std::atomic<uint64_t> g_seen[kMaxEntity / 64];  // entities the game queried knowledge for
+SafetyHookMid g_lookup_hook;
 
 std::wstring exe_dir();
 
@@ -74,20 +75,11 @@ std::string hex_at(uintptr_t address, size_t n) {
 void on_lookup(SafetyHookContext& ctx) {
     uintptr_t expected = 0;
     g_state.compare_exchange_strong(expected, ctx.rdx, std::memory_order_relaxed);
-}
-
-void on_login(SafetyHookContext& ctx) {
-    g_manager.store(ctx.rsi, std::memory_order_relaxed);
     uint32_t entity = 0;
-    read_u32(ctx.r14 + 0x18, entity);
-    char name[33] = {};
-    read_bytes(ctx.r14 + 0x20, name, 32);
-    for (char& c : name) if (c != 0 && (c < 0x20 || c > 0x7e)) c = '?';
-    log("LOGIN  entity %u name '%s'", entity, name);
-    for (uintptr_t off = 0; off < kSlotStride; off += 0x20) {
-        log("LOGIN  slot+%03llx %s", static_cast<unsigned long long>(off),
-            hex_at(ctx.r14 + off, std::min<uintptr_t>(0x20, kSlotStride - off)).c_str());
-    }
+    if (!read_u32(ctx.rsp + 0x28, entity) || entity == 0 || entity > kMaxEntity) return;
+    const uint64_t bit = uint64_t{1} << ((entity - 1) % 64);
+    auto& word = g_seen[(entity - 1) / 64];
+    if ((word.load(std::memory_order_relaxed) & bit) == 0) word.fetch_or(bit, std::memory_order_relaxed);
 }
 
 struct Layout {
@@ -208,17 +200,14 @@ DWORD WINAPI watch(LPVOID) {
             }
             world.swap(world_now);
         }
-        uintptr_t manager = g_manager.load(std::memory_order_relaxed), records = 0;
-        if (manager == 0 || !read_ptr(state + kRecords, records) || records == 0) continue;
-        for (int s = 0; s < 16; ++s) {
-            uintptr_t slot = manager + kSlots + s * kSlotStride;
-            uint8_t st = 0;
-            uint32_t entity = 0;
-            if (!read_u8(slot + 0xA, st) || st != 3 || !read_u32(slot + 0x18, entity) || entity == 0 ||
-                entity > 0x400) {
+        uintptr_t records = 0;
+        if (!read_ptr(state + kRecords, records) || records == 0) continue;
+        for (uint32_t entity = 1; entity <= kMaxEntity; ++entity) {
+            if ((g_seen[(entity - 1) / 64].load(std::memory_order_relaxed) & (uint64_t{1} << ((entity - 1) % 64))) == 0) {
                 continue;
             }
             uintptr_t rec = records + (entity - 1) * kRecordStride, pptr = 0;
+            if (!players.contains(entity)) log("SEEN   entity %u (knowledge queried for it)", entity);
             PlayerSnap& snap = players[entity];
             uint8_t flags[8];
             if (!read_bytes(rec + 0x70, flags, 8)) continue;
@@ -282,12 +271,7 @@ DWORD WINAPI start(LPVOID) {
         log("%s", error.c_str());
         return 0;
     }
-    if (!hook(g_login_hook, base, kLogin, on_login, "login") ||
-        !hook(g_lookup_hook, base, kStateLookup, on_lookup, "state_lookup")) {
-        g_login_hook = {};
-        g_lookup_hook = {};
-        return 0;
-    }
+    if (!hook(g_lookup_hook, base, kStateLookup, on_lookup, "state_lookup")) return 0;
     if (HANDLE t = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr)) CloseHandle(t);
     return 0;
 }
