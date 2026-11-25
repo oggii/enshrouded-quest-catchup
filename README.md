@@ -1,5 +1,6 @@
 # Enshrouded Quest Catch-Up
-n![Enshrouded Quest Catch-Up](nexus/banner.jpg)
+
+![Enshrouded Quest Catch-Up](nexus/banner.jpg)
 
 A server-side mod for Enshrouded dedicated servers. In Enshrouded, a quest step only counts for
 the characters near it when it is finished. Everyone else gets it marked as "missed": no quest
