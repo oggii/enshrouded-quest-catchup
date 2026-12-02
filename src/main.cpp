@@ -30,8 +30,8 @@ using namespace qcu;
 
 constexpr const char* kVersion = QCU_VERSION;
 
-// Entry of the knowledge state lookup (FUN_140a1bd50 in 25988414, same code in 26083076 and
-// 26430253): rdx = knowledge state object, 5th argument [rsp+0x28] = entity (0 = world query).
+// Entry of the knowledge state lookup (FUN_140a1bd50 in 25988414, same code in 26083076,
+// 26430253 and 27054986): rdx = knowledge state object, 5th argument [rsp+0x28] = entity (0 = world query).
 // The game asks it for every player, so it also tells which entities are players.
 constexpr uint8_t kStateLookup[] = {0x4c, 0x89, 0x44, 0x24, 0x18, 0x53, 0x55, 0x56, 0x41, 0x54, 0x41, 0x57};
 

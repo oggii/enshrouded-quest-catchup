@@ -1,4 +1,5 @@
-// The server's knowledge state (MODLOG.md, measured on builds 25988414, 26083076, 26430253).
+// The server's knowledge state (MODLOG.md, measured on builds 25988414, 26083076, 26430253;
+// the lookup that uses these offsets is unchanged in 27054986).
 //
 // Every knowledge has a pair of bytes per player: byte 0 = what the character sees (follows the
 // world's progress), byte 1 = what the character earned itself. Flags: 0x02 present, 0x04

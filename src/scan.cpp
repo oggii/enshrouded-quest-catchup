@@ -9,7 +9,7 @@ namespace qcu {
 
 namespace {
 
-// Builds of enshrouded_server.exe that were checked (same knowledge code in all three).
+// Builds of enshrouded_server.exe that were checked (same knowledge code in all four).
 struct Build {
     DWORD time_date_stamp;
     DWORD size_of_image;
@@ -18,6 +18,7 @@ constexpr Build kBuilds[] = {
     {1792148062, 0x1dcf000},  // 25988414, 16 Oct 2026
     {1792507668, 0x1dd1000},  // 26083076, 20 Oct 2026
     {1793791038, 0x1dde000},  // 26430253, early November 2026
+    {1796113531, 0x1dfd000},  // 27054986, 1 December 2026
 };
 
 const IMAGE_NT_HEADERS64* nt_headers(const uint8_t* base) {
