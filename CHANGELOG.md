@@ -6,8 +6,8 @@
   26083076 and 25988414. The knowledge lookup the mod hooks and the record layout it reads are
   unchanged in that build; only the build list is new.
 - Checked: the lookup function compared with build 26430253 (identical), start on a Windows
-  server with build 27054986 ("knowledge table: 1901 world entries, 3406 per player"). Not
-  checked yet: a catch-up with a player in game on the new build.
+  server with build 27054986 ("knowledge table: 1901 world entries, 3406 per player"). In
+  game on 2 December a player's missed entries were caught up at login on the new build.
 
 ## 1.0.0 (2026-11-25)
 
