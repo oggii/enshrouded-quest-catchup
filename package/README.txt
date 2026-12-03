@@ -1,4 +1,4 @@
-Enshrouded Quest Catch-Up 1.0.1
+Enshrouded Quest Catch-Up 1.0.2
 ===============================
 
 Server-side mod for Enshrouded dedicated servers. A player who was offline or too far away
@@ -12,8 +12,8 @@ quest under "missed" again; the XP and rewards stay.
 
 Players in personal progression mode are left alone.
 
-Works with server builds 25988414, 26083076, 26430253 and 27054986 (Enshrouded 1.0, October to
-December 2026). On
+Works with server builds 25988414, 26083076, 26430253, 27054986 and 27094742 (Enshrouded 1.0,
+October to December 2026). On
 other builds the mod stays inactive and the server runs as usual.
 
 WINDOWS SERVER

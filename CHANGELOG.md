@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (2026-12-03)
+
+- Works on server build 27094742 (the game hotfix of 3 December 2026) as well as 27054986,
+  26430253, 26083076 and 25988414. Nothing the mod reads moved in this build; it only did not
+  know it yet and stayed off to be safe.
+
 ## 1.0.1 (2026-12-02)
 
 - Works on server build 27054986 (the game update of 1 December 2026) as well as 26430253,

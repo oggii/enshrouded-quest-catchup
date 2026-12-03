@@ -24,7 +24,7 @@ player online ([Nexus](https://www.nexusmods.com/enshrouded/mods/178)), and the
 ## Compatibility
 
 Enshrouded 1.0 dedicated server, Steam builds 25988414, 26083076 (October 2026), 26430253
-(November 2026) and 27054986 (December 2026). On any other build the mod stays inactive and the
+(November 2026), 27054986 and 27094742 (December 2026). On any other build the mod stays inactive and the
 server runs as usual;
 `questcatchup.log` says so. After a game update, wait for an updated version.
 
@@ -57,7 +57,7 @@ that XP a second time.
 `questcatchup.log` next to the server exe:
 
 ```
-questcatchup 1.0.1 starting: Enabled=1 DryRun=0 IntervalSeconds=2 MaxPerScan=25 real dinput8 loaded
+questcatchup 1.0.2 starting: Enabled=1 DryRun=0 IntervalSeconds=2 MaxPerScan=25 real dinput8 loaded
 active: missed quests are caught up for every player online
 knowledge table: 1897 world entries, 3399 per player
 player 1 online: 423 entries to catch up
