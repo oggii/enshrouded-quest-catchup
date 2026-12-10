@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 (2026-12-10)
+
+- Works on server build 27235125 (the game hotfix of 9 December 2026, game version 1.0.2.4)
+  as well as 27094742, 27054986, 26430253, 26083076 and 25988414. Nothing the mod reads moved
+  in this build; it only did not know it yet and stayed off to be safe.
+- Checked: the hook site and the code around it compared with build 27094742, start on a
+  server with the new build. Not checked yet: a catch-up with a player in game on the new
+  build.
+
 ## 1.0.2 (2026-12-03)
 
 - Works on server build 27094742 (the game hotfix of 3 December 2026) as well as 27054986,

@@ -20,6 +20,7 @@ constexpr Build kBuilds[] = {
     {1793791038, 0x1dde000},  // 26430253, early November 2026
     {1796113531, 0x1dfd000},  // 27054986, 1 December 2026
     {1796228137, 0x1dfc000},  // 27094742, 3 December 2026
+    {1796740909, 0x1dfd000},  // 27235125, 9 December 2026
 };
 
 const IMAGE_NT_HEADERS64* nt_headers(const uint8_t* base) {
